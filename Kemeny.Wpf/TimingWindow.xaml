@@ -1,0 +1,148 @@
+<Window x:Class="Kemeny.Wpf.TimingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Kemeny.Wpf"
+        xmlns:core="clr-namespace:Kemeny.Core;assembly=Kemeny.Core"
+        Title="Графики времени · Медиана Кемени" Width="1190" Height="815" MinWidth="980" MinHeight="645"
+        WindowStartupLocation="CenterOwner" Background="#F1F5F9" Foreground="{StaticResource Ink}"
+        TextOptions.TextFormattingMode="Display" FontFamily="Segoe UI" FontSize="14" Language="ru-RU"
+        Closed="OnClosed">
+    <Window.Resources>
+        <Style TargetType="ComboBox">
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="7,2"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="1,0,0,4"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="20,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel>
+            <Button x:Name="Export" DockPanel.Dock="Right" VerticalAlignment="Center"
+                    Click="SaveCsv" IsEnabled="False" Content="Сохранить CSV"/>
+            <StackPanel>
+                <TextBlock FontSize="24" FontWeight="SemiBold" Text="Время работы методов"/>
+                <TextBlock Foreground="{StaticResource Muted}" Text="По горизонтали — число объектов. По вертикали — время в миллисекундах."/>
+            </StackPanel>
+        </DockPanel>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="15,10" Margin="0,12,0,0">
+            <DockPanel>
+                <Button x:Name="Run" Click="RunClick" DockPanel.Dock="Right" Width="135" Margin="6,0,0,0"
+                        VerticalAlignment="Bottom" Foreground="White" Background="{StaticResource Teal}"
+                        BorderBrush="{StaticResource Teal}" Content="Измерить"/>
+                <Grid x:Name="Options">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.8*" MinWidth="80"/>
+                        <ColumnDefinition Width="1.5*" MinWidth="152"/>
+                        <ColumnDefinition Width="1.2*" MinWidth="106"/>
+                        <ColumnDefinition Width="0.8*" MinWidth="78"/>
+                        <ColumnDefinition Width="1.1*" MinWidth="97"/>
+                        <ColumnDefinition Width="1.2*" MinWidth="114"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Style="{StaticResource Label}" Text="Эксперты"/>
+                        <TextBox x:Name="Experts" Text="100" Style="{StaticResource Input}" Height="32" Margin="0" ToolTip="От 1 до 200"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                        <TextBlock Style="{StaticResource Label}" Text="Число объектов"/>
+                        <ComboBox x:Name="Sizes" SelectedIndex="0">
+                            <ComboBoxItem Content="Обзор · 4–100"/>
+                            <ComboBoxItem Content="10–100 · шаг 10"/>
+                            <ComboBoxItem Content="5–100 · шаг 5"/>
+                            <ComboBoxItem Content="2–25 · шаг 1"/>
+                            <ComboBoxItem Content="2–100 · шаг 1"/>
+                            <ComboBoxItem Content="Только 100"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                        <TextBlock Style="{StaticResource Label}" Text="Первое зерно"/>
+                        <TextBox x:Name="Seed" Text="0" Style="{StaticResource Input}" Height="32" Margin="0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="3" Margin="0,0,12,0" ToolTip="На каждый размер. Для нескольких наборов показывается медиана по последовательным зёрнам.">
+                        <TextBlock Style="{StaticResource Label}" Text="Наборов"/>
+                        <TextBox x:Name="Repeats" Text="3" Style="{StaticResource Input}" Height="32" Margin="0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Margin="0,0,12,0" ToolTip="В миллисекундах на каждый отдельный запуск полного перебора, ветвей и границ или векторного ДП.">
+                        <TextBlock Style="{StaticResource Label}" Text="Поиск, мс"/>
+                        <TextBox x:Name="Limit" Text="300" Style="{StaticResource Input}" Height="32" Margin="0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="5" Margin="0,0,12,0" ToolTip="Только для повторных вставок. Эксперимент допуск не использует.">
+                        <TextBlock Style="{StaticResource Label}" Text="Допуск вставок"/>
+                        <ComboBox x:Name="Tolerance" SelectedIndex="0">
+                            <ComboBoxItem Content="0 %" Tag="{x:Static core:Accuracy.Exact}"/>
+                            <ComboBoxItem Content="0,01 %" Tag="{x:Static core:Accuracy.HundredthPercent}"/>
+                            <ComboBoxItem Content="0,1 %" Tag="{x:Static core:Accuracy.TenthPercent}"/>
+                            <ComboBoxItem Content="1 %" Tag="{x:Static core:Accuracy.OnePercent}"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+            </DockPanel>
+        </Border>
+        <DockPanel x:Name="ViewOptions" Grid.Row="2" Margin="0,10,0,8">
+            <CheckBox DockPanel.Dock="Right" x:Name="Log" IsChecked="True" VerticalAlignment="Center"
+                      VerticalContentAlignment="Center" Margin="16,0,2,0" Click="ChangeView"
+                      Content="Шкала ×10" ToolTip="Логарифмическая шкала. Снимите флажок для линейной."/>
+            <ComboBox DockPanel.Dock="Right" x:Name="Metric" SelectedIndex="0" SelectionChanged="ChangeView" Width="169">
+                <ComboBoxItem Content="Всего, мс"/>
+                <ComboBoxItem Content="Найдено, мс"/>
+            </ComboBox>
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="Separate" IsChecked="True" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                             Content="По методам" Checked="ChangeView" Margin="2,0,18,0"/>
+                <RadioButton x:Name="Together" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                             Content="Общий график" Checked="ChangeView"/>
+                <TextBlock x:Name="Hint" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontSize="13" Margin="20,0,0,0"/>
+            </StackPanel>
+        </DockPanel>
+        <ScrollViewer Grid.Row="3" x:Name="PanelScroll" Margin="-5" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <UniformGrid x:Name="Panels" Columns="3"/>
+        </ScrollViewer>
+        <Border x:Name="Combined" Grid.Row="3" Style="{StaticResource Card}" Visibility="Collapsed" Padding="16,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="270"/>
+                </Grid.ColumnDefinitions>
+                <local:TimingPlot x:Name="Overview" Margin="0,6,18,0"/>
+                <Border Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="{StaticResource Line}" Padding="15,0,0,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="Position" FontWeight="SemiBold" FontSize="16"/>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <UniformGrid x:Name="Legend" Columns="1" MinHeight="440"/>
+                        </ScrollViewer>
+                        <Button Grid.Row="2" Click="ShowAll" Content="Показать все" Padding="10,5"/>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+        <Border x:Name="StartGuide" Grid.Row="3" Style="{StaticResource Card}" Padding="24">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="635">
+                <TextBlock FontSize="20" FontWeight="SemiBold" Text="Выберите параметры и нажмите «Измерить»"/>
+                <TextBlock Margin="0,10,0,12" TextWrapping="Wrap">Все семь методов по очереди решают одну задачу для каждого размера и зерна. Лимит задаётся отдельно на каждый запуск.</TextBlock>
+                <TextBlock TextWrapping="Wrap"><Bold>Поиск, мс.</Bold> Полный перебор, ветви и границы, векторное ДП и эксперимент.</TextBlock>
+                <TextBlock Margin="0,12,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap">Чтобы проверить один набор 100 × 100, выберите «Только 100» и укажите один набор. Эксперимент и повторные вставки — эвристики: их результат не обязательно совпадает с минимумом.</TextBlock>
+            </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="4" Margin="0,10,0,0">
+            <ProgressBar x:Name="Bar" Height="4" Foreground="{StaticResource Teal}" Background="#DDE6EF" BorderThickness="0"/>
+            <TextBlock Margin="0,6,0,0" x:Name="Status" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="Note" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/>
+        </StackPanel>
+    </Grid>
+</Window>

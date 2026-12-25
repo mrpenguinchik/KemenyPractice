@@ -1,0 +1,452 @@
+<Window x:Class="Kemeny.Wpf.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:core="clr-namespace:Kemeny.Core;assembly=Kemeny.Core"
+        xmlns:local="clr-namespace:Kemeny.Wpf"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Медиана Кемени" Width="1160" Height="875" MinWidth="950" MinHeight="660"
+        WindowStartupLocation="CenterScreen" Background="#F1F5F9" Foreground="{StaticResource Ink}"
+        TextOptions.TextFormattingMode="Display" FontFamily="Segoe UI" FontSize="14" Language="ru-RU"
+        Loaded="OnLoaded" Closed="OnClosed">
+    <Grid Margin="24,12,24,12" SizeChanged="LayoutSizeChanged">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,10">
+            <Button x:Name="Examples" DockPanel.Dock="Right" Content="Примеры   ▾" Click="OpenExamples"
+                    VerticalAlignment="Center">
+                <Button.ContextMenu>
+                    <ContextMenu Placement="Bottom">
+                        <MenuItem Header="Перенос через соседей   ·   7 × 5" Click="LoadTrap"/>
+                        <MenuItem Header="Пример A–D   ·   3 × 4" Click="LoadSample"/>
+                        <MenuItem Header="Равные места   ·   3 × 4" Click="LoadTies"/>
+                        <MenuItem Header="Случайный набор с равенствами" Click="GenerateTiesClick"
+                                  ToolTip="Использует заданные размеры и зерно. Соседние места объединяются с вероятностью 25 %."/>
+                        <MenuItem Header="Цикл Кондорсе   ·   3 × 3" Click="LoadCycle"/>
+                        <MenuItem Header="Сравнение времени   ·   11 × 12" Click="LoadTiming"/>
+                        <MenuItem Header="Долгий перебор   ·   11 × 21" Click="LoadLong"/>
+                        <MenuItem Header="Локальный минимум   ·   11 × 8" Click="LoadLocalMinimum"/>
+                        <MenuItem Header="Повторные вставки   ·   11 × 21" Click="LoadReinsertion"
+                                  ToolTip="Зерно 2334. Для просмотра результата можно остановить только полный перебор."/>
+                        <MenuItem Header="Проверка точности   ·   100 × 50" Click="LoadPrecision"
+                                  ToolTip="Зерно 651150144. Чтобы завершить сравнение после получения гарантии, нажмите «Остановить всё»."/>
+                        <MenuItem Header="Доказательство по паре" ToolTip="Для проверки минимума выберите допуск 0 %.">
+                            <MenuItem Header="11 × 12   ·   Зерно 39" Click="LoadPair12"/>
+                            <MenuItem Header="11 × 16   ·   Зерно 63" Click="LoadPair16"/>
+                            <MenuItem Header="11 × 21   ·   Зерно 3" Click="LoadPair21A"/>
+                            <MenuItem Header="11 × 21   ·   Зерно 52" Click="LoadPair21B"/>
+                        </MenuItem>
+                        <MenuItem Header="Проверка по местам   ·   100 × 50" ToolTip="Для проверки минимума выберите допуск 0 %.">
+                            <MenuItem Header="Зерно 19   ·   Проверка минимума" Click="LoadRank19"/>
+                            <MenuItem Header="Зерно 31   ·   Улучшение на попытке 140" Click="LoadRank31"/>
+                            <MenuItem Header="Зерно 90   ·   Улучшение на попытке 171" Click="LoadRank90"/>
+                        </MenuItem>
+                        <MenuItem Header="Проверка по местам   ·   100 × 100" ToolTip="Для повторения эксперимента выберите допуск 0 %.">
+                            <MenuItem Header="Зерно 69   ·   Минимум доказан" Click="LoadWide69"/>
+                            <MenuItem Header="Зерно 97   ·   Улучшение на попытке 182" Click="LoadWide97"/>
+                            <MenuItem Header="Зерно 87   ·   До доказательства" Click="LoadWide87"/>
+                            <MenuItem Header="Зерно 7   ·   Лимит состояний" Click="LoadWide7"/>
+                        </MenuItem>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,10,0" x:Name="Limits"
+                    Click="OpenSettings" ToolTip="Настройки поиска для следующего сравнения"/>
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,10,0" x:Name="Graphs"
+                    Click="OpenGraphs" ToolTip="Сравнить время работы семи методов на новых наборах">
+                <StackPanel Orientation="Horizontal">
+                    <Path Data="M1,14 L6,8 10,11 17,2" Stroke="{StaticResource Teal}" StrokeThickness="2"
+                          VerticalAlignment="Center" Margin="0,0,9,0"/>
+                    <TextBlock Text="Графики"/>
+                </StackPanel>
+            </Button>
+            <Border Background="{StaticResource Teal}" CornerRadius="10" Width="44" Height="44" Margin="0,0,14,0">
+                <Path Stroke="White" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" Data="M3,25 V13 M12,25 V3 M21,25 V8"/>
+            </Border>
+            <StackPanel>
+                <TextBlock FontSize="25" FontWeight="SemiBold" Text="Медиана Кемени"/>
+                <TextBlock x:Name="SourceLabel" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16,9">
+            <DockPanel>
+                <Button x:Name="CompareButton" DockPanel.Dock="Right" Content="Сравнить" MinWidth="122"
+                        Foreground="White" BorderBrush="{StaticResource Teal}" Background="{StaticResource Teal}"
+                        Click="CompareClick" ToolTip="Рассчитать результаты для текущей таблицы"/>
+                <StackPanel x:Name="Generator" Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center" Text="Эксперты"/>
+                    <TextBox x:Name="Experts" Style="{StaticResource Input}" Width="63" ToolTip="От 1 до 200"/>
+                    <TextBlock VerticalAlignment="Center" Text="Объекты"/>
+                    <TextBox x:Name="Objects" Style="{StaticResource Input}" Width="63" ToolTip="От 2 до 100"/>
+                    <TextBlock VerticalAlignment="Center" Text="Зерно"/>
+                    <Grid ToolTip="Целое число для повторения генерации. Пустое поле — случайный набор.">
+                        <TextBox x:Name="Seed" Style="{StaticResource Input}" Width="124"/>
+                        <TextBlock Text="Случайное" Margin="20,0,0,0" VerticalAlignment="Center"
+                                   IsHitTestVisible="False" Foreground="{StaticResource Muted}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=Seed}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <Button Content="Сгенерировать" Click="GenerateClick"
+                            ToolTip="Заменить таблицу случайными рангами и пересчитать"/>
+                    <Button x:Name="ManualInputButton" Content="Ручной ввод" Click="ManualInputClick" Margin="10,0,0,0" Padding="11,8"
+                            ToolTip="Создать пустую таблицу по числу экспертов и объектов. Заполните её и нажмите «Сравнить»."/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="16,10" Margin="0,10">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <TextBlock FontSize="18" FontWeight="SemiBold" Text="Сравнение методов" VerticalAlignment="Center"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock x:Name="AccuracyStatus" Margin="8,0,18,0" FontWeight="SemiBold"
+                                   Foreground="{StaticResource Teal}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Допуск для вставок" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <ComboBox x:Name="AccuracyPicker" SelectedIndex="0" Width="105" Padding="8,4"
+                                  ToolTip="Допустимое отклонение суммы от минимума только для строки «Повторные вставки». Эксперимент работает независимо от допуска.">
+                            <ComboBoxItem Content="0 %" Tag="{x:Static core:Accuracy.Exact}"/>
+                            <ComboBoxItem Content="0,01 %" Tag="{x:Static core:Accuracy.HundredthPercent}"/>
+                            <ComboBoxItem Content="0,1 %" Tag="{x:Static core:Accuracy.TenthPercent}"/>
+                            <ComboBoxItem Content="1 %" Tag="{x:Static core:Accuracy.OnePercent}"/>
+                        </ComboBox>
+                    </StackPanel>
+                </DockPanel>
+                <Grid TextBlock.Foreground="{StaticResource Muted}" TextBlock.FontSize="13" Margin="0,0,0,6"
+                      Width="{Binding ViewportWidth, ElementName=ResultsScroll}" HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="242"/>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="84"/>
+                        <ColumnDefinition Width="90"/>
+                        <ColumnDefinition Width="110"/>
+                        <ColumnDefinition Width="110"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Метод" Margin="16,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="Порядок объектов"/>
+                    <TextBlock Grid.Column="2" TextAlignment="Center" Text="Сумма" ToolTip="Каждая пара, которую эксперт расположил иначе, добавляет 1 к сумме."/>
+                    <TextBlock Grid.Column="3" TextAlignment="Center" Text="От минимума" ToolTip="Отклонение в единицах суммы. Знак ≤ показывает гарантированный предел, пока точный минимум неизвестен."/>
+                    <TextBlock Grid.Column="4" TextAlignment="Center" Text="Найдено, мс"
+                               ToolTip="Когда впервые получена показанная сумма. Вставки включают время Борда и переносов. ДП восстанавливает итоговый порядок в конце."/>
+                    <TextBlock Grid.Column="5" TextAlignment="Center" Text="Всего, мс"
+                               ToolTip="Включает проверку оптимальности. Знак ≥ у незавершённого расчёта указывает время последнего обновления."/>
+                </Grid>
+                <ScrollViewer x:Name="ResultsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="Results">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding Fill}" CornerRadius="6" Margin="0,1" MinHeight="26">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="16"/>
+                                            <ColumnDefinition Width="226"/>
+                                            <ColumnDefinition/>
+                                            <ColumnDefinition Width="84"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="110"/>
+                                            <ColumnDefinition Width="110"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.Resources>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                            </Style>
+                                        </Grid.Resources>
+                                        <Border Background="{Binding Accent}" Width="4" HorizontalAlignment="Left" CornerRadius="3"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,3,6,3"
+                                                    ToolTip="{Binding Description}">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding Method}"/>
+                                            <TextBlock FontSize="12" Foreground="#425970" Text="{Binding Description}"
+                                                       TextTrimming="CharacterEllipsis" Visibility="{DynamicResource MethodDetailsVisibility}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Order}" FontSize="15" TextTrimming="CharacterEllipsis"
+                                                   ToolTipService.ShowDuration="60000">
+                                            <TextBlock.ToolTip>
+                                                <TextBlock MaxWidth="540" TextWrapping="Wrap" Text="{Binding Order}"/>
+                                            </TextBlock.ToolTip>
+                                        </TextBlock>
+                                        <TextBlock Grid.Column="3" TextAlignment="Center" Text="{Binding Total}" FontSize="18" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="4" TextAlignment="Center" Text="{Binding Gap}"/>
+                                        <TextBlock Grid.Column="5" TextAlignment="Center" Text="{Binding Found}"/>
+                                        <TextBlock Grid.Column="6" TextAlignment="Center" Text="{Binding Time}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <DockPanel Margin="0,8,0,0">
+                    <Button x:Name="StopEnumeration" DockPanel.Dock="Right" Visibility="Collapsed"
+                            Click="StopEnumerationClick" Content="Остановить перебор" Padding="10,4" Margin="10,0,0,0"
+                            ToolTip="Остановить только перебор. Остальные расчёты продолжатся."/>
+                    <TextBlock x:Name="Summary" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="12,3,12,12">
+            <TabControl x:Name="Details" Background="Transparent" BorderThickness="0" Padding="0">
+                <TabControl.Resources>
+                    <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                        <Setter Property="Padding" Value="6,6"/>
+                        <Setter Property="FontSize" Value="13"/>
+                    </Style>
+                </TabControl.Resources>
+                <TabItem Header="Ранги">
+                    <DockPanel>
+                        <TextBlock x:Name="Hint" TextWrapping="Wrap" DockPanel.Dock="Top" Margin="6,8" Foreground="{StaticResource Muted}"/>
+                        <DataGrid x:Name="Ranks" IsReadOnly="False" BeginningEdit="BeginRankEdit">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding C0}" Value="Среднее">
+                                            <Setter Property="Background" Value="#E0F5F1"/>
+                                            <Setter Property="Foreground" Value="#056B65"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Пары" x:Name="PairsTab">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="6,8" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                   Text="+1 — первый выше, 0 — равны, −1 — второй выше. Среднее учитывает всех экспертов, включая нули."/>
+                        <DataGrid x:Name="Pairs"/>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Порядки" x:Name="OrdersTab">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="6,8" Foreground="{StaticResource Muted}"
+                                   Text="Итог всегда строгий, даже если эксперты указали равные места. Для копирования таблицы выделите ячейки и нажмите Ctrl+C."/>
+                        <DataGrid x:Name="Orders"/>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="До решений" x:Name="SolutionsTab">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="6,8" Foreground="{StaticResource Muted}"
+                                   Text="Число пар с противоположным предпочтением. Равное место не даёт штрафа."/>
+                        <DataGrid x:Name="ToSolutions"/>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Между экспертами" x:Name="BetweenTab">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="6,8" Foreground="{StaticResource Muted}"
+                                   Text="Число противоположных предпочтений. Если хотя бы один эксперт считает пару равной, она не учитывается."/>
+                        <DataGrid x:Name="Between"/>
+                    </DockPanel>
+                </TabItem>
+                <TabItem Header="Векторный поиск" x:Name="VectorTab">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,10" x:Name="VectorScroll">
+                        <StackPanel TextElement.Foreground="{StaticResource Ink}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" x:Name="ProveButton" Click="ProveClick"
+                                        Visibility="Collapsed" Padding="12,4" Content="До доказательства"
+                                        ToolTip="Новый расчёт без общего лимита состояний. Может занять очень много времени. Можно остановить отдельно."/>
+                                <TextBlock Text="Повторные вставки после переносов" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock x:Name="ProofStatus" Foreground="{StaticResource Teal}" TextWrapping="Wrap"/>
+                            <Border Background="#FCEBF2" Padding="10,6" CornerRadius="6" Margin="0,6">
+                                <TextBlock x:Name="ReinsertionSummary" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            </Border>
+                            <TextBlock x:Name="ReinsertionSteps" TextWrapping="Wrap" LineHeight="20"/>
+                            <TextBlock x:Name="ReinsertionProof" TextWrapping="Wrap" Margin="0,4,0,10"
+                                       Foreground="{StaticResource Muted}"/>
+                            <TextBlock Text="Векторный поиск с динамическим программированием (ДП)" FontWeight="SemiBold" FontSize="16"/>
+                            <Border Background="#E5F4FA" Padding="10,6" CornerRadius="6" Margin="0,6,0,6">
+                                <TextBlock x:Name="DynamicSummary" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            </Border>
+                            <TextBlock TextWrapping="Wrap" LineHeight="20" Text="Для каждого набора объектов выбираем, кого поставить первым. Складываем перевес в голосах над остальными и лучший балл для оставшегося набора. Запоминаем максимум. Чем выше балл, тем меньше сумма расстояний Кемени."/>
+                            <TextBlock x:Name="DynamicDetails" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,4,0,10"/>
+                            <TextBlock Text="Векторный поиск с переносами от порядка Борда" FontWeight="SemiBold" FontSize="16"/>
+                            <TextBlock TextWrapping="Wrap" Margin="0,6,0,8" LineHeight="20"
+                                       Text="Переносим один объект или целую группу через соседнюю группу. Считаем разность голосов по всем парам, которые поменяются местами. Выбираем перенос с наибольшим снижением суммы."/>
+                            <Border Background="#F4EFFB" Padding="10,6" CornerRadius="6">
+                                <TextBlock x:Name="VectorSummary" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            </Border>
+                            <TextBlock x:Name="VectorSteps" Margin="0,8,0,0" LineHeight="21" TextWrapping="Wrap"/>
+                            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource Muted}"
+                                       Text="Поиск заканчивается, когда ни один перенос не уменьшает сумму. Глобальный минимум не гарантирован. Результаты точных методов используются только для сравнения."/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Ветви и границы" x:Name="BranchTab">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,10" x:Name="BranchScroll">
+                        <StackPanel>
+                            <StackPanel.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                    <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                                    <Setter Property="LineHeight" Value="20"/>
+                                    <Setter Property="Margin" Value="0,0,0,6"/>
+                                </Style>
+                            </StackPanel.Resources>
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="Как ветви и границы ищут медиану Кемени"/>
+                            <TextBlock Text="Каждая пара, которую эксперт расположил иначе, добавляет 1 к сумме. Ветвь — все порядки с одинаковым началом."/>
+                            <TextBlock><Bold>1. Порядок эксперта 1.&#160;</Bold><Run x:Name="StartExplanation"/></TextBlock>
+                            <TextBlock><Bold>2. Нижняя граница.&#160;</Bold><Run x:Name="BoundExplanation"/></TextBlock>
+                            <TextBlock><Bold>3. Улучшения.&#160;</Bold><Run x:Name="ImprovementExplanation"/></TextBlock>
+                            <Border Background="#FFF4E4" Padding="10,6" CornerRadius="6" Margin="0,0,0,6">
+                                <TextBlock x:Name="CutExplanation" Margin="0"/>
+                            </Border>
+                            <TextBlock x:Name="ProofExplanation" Foreground="{StaticResource Muted}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Как считать">
+                    <TabItem.Resources>
+                        <DataTemplate x:Key="GuideCard">
+                            <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                    CornerRadius="10" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="5"/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Background="{Binding Accent}" CornerRadius="10,0,0,10"/>
+                                    <StackPanel Grid.Column="1" Margin="14,9,14,11">
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Background="{Binding Accent}" CornerRadius="11" Width="22"
+                                                    Height="22" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Number}" Foreground="White" FontSize="12"
+                                                           FontWeight="Bold" HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15"
+                                                       FontWeight="SemiBold" Foreground="{StaticResource Ink}"
+                                                       TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                            <Border Grid.Column="2" Background="{Binding Tint}" CornerRadius="9"
+                                                    Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Kind}" Foreground="{Binding Accent}"
+                                                           FontSize="12" FontWeight="SemiBold"/>
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Text="Математика" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource Muted}" Margin="0,0,0,2"/>
+                                        <Border Background="#F7FAFC" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
+                                            <TextBlock Text="{Binding Formula}" TextWrapping="Wrap" LineHeight="20"
+                                                       Foreground="{StaticResource Ink}"/>
+                                        </Border>
+                                        <TextBlock Text="Алгоритм" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource Muted}" Margin="0,0,0,3"/>
+                                        <ItemsControl ItemsSource="{Binding Steps}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,0,0,3">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="22"/>
+                                                            <ColumnDefinition/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Number}" Foreground="{StaticResource Teal}"
+                                                                   FontWeight="SemiBold" FontSize="13" VerticalAlignment="Top"
+                                                                   Margin="0,1,0,0"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Text}"
+                                                                   TextWrapping="Wrap" LineHeight="20"
+                                                                   Foreground="{StaticResource Ink}"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Border Background="#FFF8EC" CornerRadius="6" Padding="10,6" Margin="0,6,0,0">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Idea}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Idea}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel>
+                                                <TextBlock Text="Как это понять" FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource Muted}" Margin="0,0,0,2"/>
+                                                <TextBlock Text="{Binding Idea}" TextWrapping="Wrap" LineHeight="20"
+                                                           Foreground="{StaticResource Ink}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Margin="0,5,0,0"
+                                                   FontSize="12" Foreground="{StaticResource Muted}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </TabItem.Resources>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  Padding="8,10">
+                        <StackPanel MaxWidth="1040" HorizontalAlignment="Left">
+                            <TextBlock FontSize="18" FontWeight="SemiBold" Text="Семь методов: формула и алгоритм"/>
+                            <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="0,4,0,10"
+                                       Foreground="{StaticResource Muted}"
+                                       Text="Для каждого метода сначала дана короткая математическая запись, затем — пошаговый алгоритм и краткий итог. Подробности конкретного расчёта показывают вкладки «Векторный поиск» и «Ветви и границы»."/>
+
+                            <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Обозначения"/>
+                                    <TextBlock TextWrapping="Wrap" LineHeight="22" Margin="0,4,0,0"
+                                               Foreground="{StaticResource Ink}">
+                                        <Bold>n</Bold> — число объектов, <Bold>m</Bold> — число экспертов.<LineBreak/>
+                                        <Bold>r(e, a)</Bold> — место объекта a у эксперта e (1 — лучшее). <Bold>v(a, b)</Bold> — сколько экспертов поставили a раньше b; v(a, b) + v(b, a) ≤ m. Равенство объектов даёт 0 голосов в обе стороны.<LineBreak/>
+                                        <Bold>w(a, b)</Bold> = v(a, b) − v(b, a) — перевес одного порядка пары над обратным.<LineBreak/>
+                                        <Bold>Порядок</Bold> π = (π₁, …, πₙ). Его сумма (расстояние Кемени до всех экспертов): <Bold>D(π)</Bold> = сумма v(π_q, π_p) по всем парам позиций p &lt; q. Проще: каждое строгое предпочтение против π добавляет 1. Равные места не дают штрафа.<LineBreak/>
+                                        <Bold>Задача:</Bold> найти D* = min D(π) по всем n! перестановкам.
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+
+                            <ItemsControl ItemsSource="{x:Static local:GuideContent.Methods}"
+                                          ItemTemplate="{StaticResource GuideCard}"/>
+
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="Как вставки подтверждают минимум"
+                                       Margin="0,8,0,4"/>
+                            <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,8"
+                                       Foreground="{StaticResource Muted}"
+                                       Text="Метод 6 не только ищет порядок, но и умеет доказывать, что лучше уже не получится. Ниже — четыре инструмента проверки."/>
+                            <ItemsControl ItemsSource="{x:Static local:GuideContent.Proofs}"
+                                          ItemTemplate="{StaticResource GuideCard}"/>
+
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="Общие правила"
+                                       Margin="0,8,0,6"/>
+                            <ItemsControl ItemsSource="{x:Static local:GuideContent.Rules}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="White" BorderBrush="{StaticResource Line}"
+                                                BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,6">
+                                            <StackPanel>
+                                                <TextBlock FontWeight="SemiBold" Foreground="{StaticResource Ink}"
+                                                           Text="{Binding Title}"/>
+                                                <TextBlock TextWrapping="Wrap" LineHeight="20" Margin="0,2,0,0"
+                                                           Foreground="{StaticResource Muted}" Text="{Binding Text}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </Border>
+    </Grid>
+</Window>
